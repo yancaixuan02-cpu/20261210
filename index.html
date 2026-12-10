@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!-- 宣告 HTML5 文件類型 -->
+<html lang="zh-Hant">
+<!-- 網頁標頭區塊 -->
+<head>
+  <!-- 設定字元編碼為 UTF-8 -->
+  <meta charset="utf-8" />
+  <!-- 設定響應式視窗寬度與縮放比例 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 設定網頁標題 -->
+  <title>3D 動物園區數學考題探險</title>
+  <!-- 內嵌介面樣式 -->
+  <style>
+    /* 重設頁面邊距並隱藏捲軸 */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+    /* 左上角進度與操作提示面板 */
+    #hud-panel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #F8FAFC;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      z-index: 10;
+      pointer-events: none;
+      line-height: 1.5;
+    }
+    /* 左上角打勾進度列 */
+    #progress-bar {
+      margin-top: 4px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #4ADE80;
+    }
+    /* 全部答對完成訊息徽章 */
+    #complete-banner {
+      display: none;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #16A34A;
+      color: #FFFFFF;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    /* 遊戲開始角色設定遮罩層 */
+    #player-setup-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    /* 數學考題彈窗遮罩層 */
+    #quiz-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+    }
+    /* 設定卡片與考題卡片共用樣式 */
+    .setup-card, .quiz-card {
+      background: #FFFFFF;
+      color: #1E293B;
+      width: 380px;
+      max-width: 92vw;
+      padding: 22px 24px;
+      border-radius: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+    }
+    /* 卡片標題 */
+    .setup-card h2, .quiz-card h3 {
+      margin: 0 0 12px 0;
+      font-size: 19px;
+      text-align: center;
+    }
+    /* 表單欄位列 */
+    .field-row {
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+    }
+    /* 文字輸入框與下拉選單樣式 */
+    .field-row input[type="text"],
+    .field-row select {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    /* 顏色選擇器樣式 */
+    .field-row input[type="color"] {
+      width: 54px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    /* 開始遊戲按鈕樣式 */
+    #start-game-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #2563EB;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    /* 按鈕滑鼠移入效果 */
+    #start-game-btn:hover {
+      background: #1D4ED8;
+    }
+    /* 數學題目文字區 */
+    #quiz-question {
+      font-size: 17px;
+      font-weight: bold;
+      margin: 10px 0 14px 0;
+      text-align: center;
+      color: #0F172A;
+    }
+    /* 四個選項網格 */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    /* 選項按鈕樣式 */
+    .quiz-opt-btn {
+      padding: 10px;
+      border: 2px solid #CBD5E1;
+      border-radius: 10px;
+      background: #F8FAFC;
+      color: #0F172A;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    /* 選項按鈕滑鼠移入效果 */
+    .quiz-opt-btn:hover {
+      background: #EFF6FF;
+      border-color: #2563EB;
+    }
+    /* 答錯打叉符號與回饋訊息 */
+    #quiz-feedback {
+      min-height: 28px;
+      margin-top: 12px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: bold;
+      color: #DC2626;
+    }
+    /* 關閉考題視窗按鈕 */
+    #close-quiz-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      background: #E2E8F0;
+      color: #334155;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+  <!-- 引入 p5.js 函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <!-- 引入 Three.js 核心函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- 引入 Three.js OrbitControls 軌道控制器 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- 直接匯入共用多人連線主機的 mp.js -->
+  <script src="https://cfchen58.synology.me:3443/mp.js"></script>
+</head>
+<!-- 網頁內容主體 -->
+<body>
+  <!-- 左上角進度與提示列 -->
+  <div id="hud-panel">
+    <div>左鍵拖曳旋轉視角｜滾輪縮放｜滑鼠上下移動調整視角｜點擊土地或橋樑移動</div>
+    <div id="progress-bar">考題進度：○ ○ ○ ○ ○（0 / 5）</div>
+    <div id="complete-banner">🎉 恭喜！5 題數學考題全部答對完成！</div>
+  </div>
+
+  <!-- 遊戲開始角色設定面板 -->
+  <div id="player-setup-modal">
+    <div class="setup-card">
+      <h2>設定你的角色</h2>
+      <div class="field-row">
+        <label for="player-nickname">玩家暱稱</label>
+        <input id="player-nickname" type="text" maxlength="12" value="探險家" placeholder="請輸入暱稱" />
+      </div>
+      <div class="field-row">
+        <label for="player-gender">性別造型</label>
+        <select id="player-gender">
+          <option value="male">男生</option>
+          <option value="female">女生</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="player-shirt">上衣顏色</label>
+        <input id="player-shirt" type="color" value="#2563EB" />
+      </div>
+      <div class="field-row">
+        <label for="player-hair">頭髮顏色</label>
+        <input id="player-hair" type="color" value="#3E2723" />
+      </div>
+      <div class="field-row">
+        <label for="player-backpack">是否背背包</label>
+        <select id="player-backpack">
+          <option value="true">是（背背包）</option>
+          <option value="false">否（不背背包）</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="player-pet">是否帶寵物</label>
+        <select id="player-pet">
+          <option value="true">是（帶寵物）</option>
+          <option value="false">否（不帶寵物）</option>
+        </select>
+      </div>
+      <button id="start-game-btn" type="button">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 數學選擇題彈窗 -->
+  <div id="quiz-modal">
+    <div class="quiz-card">
+      <h3 id="quiz-title">數學考題 #1</h3>
+      <div id="quiz-question">12 + 8 = ?</div>
+      <div class="options-grid">
+        <button class="quiz-opt-btn" type="button" data-idx="0">A</button>
+        <button class="quiz-opt-btn" type="button" data-idx="1">B</button>
+        <button class="quiz-opt-btn" type="button" data-idx="2">C</button>
+        <button class="quiz-opt-btn" type="button" data-idx="3">D</button>
+      </div>
+      <div id="quiz-feedback"></div>
+      <button id="close-quiz-btn" type="button">稍後再答</button>
+    </div>
+  </div>
+
+  <!-- 載入 scene.js 場景建置與角色/考題/多人連線邏輯 -->
+  <script src="scene.js"></script>
+  <!-- 載入 sketch.js 攝影機、燈光與互動控制 -->
+  <script src="sketch.js"></script>
+</body>
+</html>
